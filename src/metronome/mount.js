@@ -14,10 +14,11 @@ import {
 import { createOutput, createKeepAlive, playChime, playTap, playClick } from './sounds.js';
 import { createScheduler } from './scheduler.js';
 import { createWakeLock } from './wake.js';
+import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -143,6 +144,15 @@ export function mount(root) {
     onRewind: (t) => { for (let i = visuals.length - 1; i >= 0; i -= 1) if (visuals[i].time >= t) visuals.splice(i, 1); },
   });
   const wake = createWakeLock();
+  // The notification's play and pause buttons drive the click too.
+  const bg = createBackgroundPlayer({
+    onPlay: () => { if (!scheduler.running) start(); },
+    onPause: () => { if (scheduler.running) stop(); },
+  });
+  const bgMeta = () => ({
+    title: `${Math.round(scheduler.running ? liveBpm : currentBase())} BPM`,
+    artist: state.mode === 'compas' ? paloName(state.palo) : meterById(state.meter).label,
+  });
   const tapper = createTapTempo();
 
   // ---- state changes ----------------------------------------------------------
@@ -157,6 +167,7 @@ export function mount(root) {
     if ('volume' in patch) output?.setVolume(state.volume);
     if ('theme' in patch) applyTheme();
     if ('wake' in patch && scheduler.running) wake.setActive(state.wake);
+    if ('background' in patch && scheduler.running) { if (state.background) bg.start(bgMeta()); else bg.stop(); }
     render();
     if (openSheet) renderSheet();
   }
@@ -209,6 +220,7 @@ export function mount(root) {
     setTimer(Timer.start(timer, Date.now())); // a finished block starts fresh
     scheduler.start(at);
     wake.setActive(state.wake);
+    if (state.background) bg.start(bgMeta());
     log.start(snap(state.speed.on ? state.speed.start : state.bpm));
     try { navigator.storage?.persist?.(); } catch { /* fine */ }
     render();
@@ -217,6 +229,7 @@ export function mount(root) {
   function stop() {
     scheduler.stop();
     keepAlive?.stop();
+    bg.stop();
     wake.setActive(false);
     log.stop(snap());
     if (state.timer.followClick) setTimer(Timer.pause(timer, Date.now()));
@@ -453,6 +466,7 @@ export function mount(root) {
     modeBtn.dataset.label = state.mode === 'compas' ? 'Meter' : 'Compás';
     tapBtn.hidden = state.dotTap === 'tempo';
     face.setAttribute('aria-label', state.dotTap === 'tempo' ? 'Tap to set the tempo. Hold to start or stop.' : 'Tap to start or stop.');
+    if (scheduler.running) bg.update(bgMeta());
   }
 
   function sameKit(kit) {
@@ -555,8 +569,14 @@ export function mount(root) {
     setTimeout(() => { if (!openSheet) sheetHost.replaceChildren(); }, 220);
   }
 
+  // While a +/- button is held, rebuilding the sheet would destroy that button mid-press and
+  // strand its repeat timer (the numbers then bounced between old and new values and the
+  // page bogged down). So rebuilds wait until the finger lifts.
+  let holding = 0;
+  let renderPending = false;
   function renderSheet() {
     if (!sheetEl || !openSheet) return;
+    if (holding) { renderPending = true; return; }
     const scroll = sheetEl.querySelector('.sheet-body')?.scrollTop || 0;
     const titles = { rhythm: 'Rhythm', sound: 'Sound', timer: 'Practice timer', trainer: 'Trainers', presets: 'Presets', log: 'Practice log', settings: 'Settings' };
     const body = h('div', { class: 'sheet-body' });
@@ -586,16 +606,26 @@ export function mount(root) {
       h('button', { class: `switch${on ? ' is-on' : ''}`, role: 'switch', 'aria-checked': String(!!on), 'aria-label': label, onclick: () => onSet(!on) }, h('span')));
   }
   function stepper(label, value, onSet, { min = 0, max = 999, step = 1, unit = '' } = {}) {
+    let cur = Number(value);
+    const clamp = (v) => Math.min(max, Math.max(min, Math.round(v)));
     const input = h('input', {
       type: 'number', inputmode: 'numeric', min, max, value,
-      onchange: (e) => onSet(Math.min(max, Math.max(min, Math.round(Number(e.target.value) || min)))),
+      onchange: (e) => { cur = clamp(Number(e.target.value) || min); input.value = String(cur); onSet(cur); },
     });
+    // The buttons work from the live value, so a held button counts on smoothly.
+    const nudge = (d) => {
+      const n = clamp(cur + d);
+      if (n === cur) return;
+      cur = n;
+      input.value = String(n);
+      onSet(n);
+    };
     return h('div', { class: 'row row-stepper' },
       h('div', { class: 'row-label' }, label),
       h('div', { class: 'stepper' },
-        repeatable(h('button', { class: 'step', 'aria-label': `less ${label}`, html: ICONS.minus }), () => onSet(Math.max(min, Number(value) - step))),
+        repeatable(h('button', { class: 'step', 'aria-label': `less ${label}`, html: ICONS.minus }), () => nudge(-step)),
         h('label', { class: 'step-val' }, input, unit ? h('span', { class: 'step-unit' }, unit) : null),
-        repeatable(h('button', { class: 'step', 'aria-label': `more ${label}`, html: ICONS.plus }), () => onSet(Math.min(max, Number(value) + step)))));
+        repeatable(h('button', { class: 'step', 'aria-label': `more ${label}`, html: ICONS.plus }), () => nudge(step))));
   }
   const pill = (label, onclick, cls = '') => h('button', { class: `pill ${cls}`, onclick }, label);
 
@@ -783,6 +813,8 @@ export function mount(root) {
     body.append(toggleRow('Flash the dot on the beat', state.flash, (v) => set({ flash: v })));
     body.append(toggleRow('Vibrate on the beat', state.haptics, (v) => set({ haptics: v })));
     body.append(toggleRow('Keep the screen awake while playing', state.wake, (v) => set({ wake: v }), wake.supported ? null : 'This browser cannot keep the screen on'));
+    body.append(toggleRow('Keep playing when you leave the app', state.background, (v) => set({ background: v }, { rewind: false }),
+      'Plays on when you switch apps, lock the phone or open the camera, with a pause button in your notifications. Like any music app, it can pause other music.'));
     body.append(stepper('Bluetooth delay', state.latencyMs, (v) => set({ latencyMs: v }, { rewind: false }), { min: 0, max: 500, step: 10, unit: 'ms' }));
     body.append(note('With Bluetooth earbuds the sound arrives late. Raise this until the flash lines up with what you hear. Around 150 to 250 ms is common.'));
     body.append(note(`Metronome ${VERSION}. Works offline once opened. Sounds are made on the phone; nothing is downloaded.`));
@@ -847,16 +879,34 @@ export function mount(root) {
   function repeatable(el, fn) {
     let t1 = null;
     let t2 = null;
-    const stopRep = () => { clearTimeout(t1); clearInterval(t2); };
+    let active = false;
+    const stopRep = () => {
+      clearTimeout(t1);
+      clearInterval(t2);
+      t1 = null;
+      t2 = null;
+      if (!active) return;
+      active = false;
+      window.removeEventListener('pointerup', stopRep);
+      window.removeEventListener('pointercancel', stopRep);
+      holding = Math.max(0, holding - 1);
+      if (!holding && renderPending) { renderPending = false; renderSheet(); }
+    };
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
+      stopRep();
+      active = true;
+      holding += 1;
+      window.addEventListener('pointerup', stopRep);
+      window.addEventListener('pointercancel', stopRep);
       el.setPointerCapture?.(e.pointerId);
       fn();
-      t1 = setTimeout(() => { t2 = setInterval(fn, 90); }, 450);
+      t1 = setTimeout(() => { t2 = setInterval(() => (el.isConnected ? fn() : stopRep()), 90); }, 450);
     });
     el.addEventListener('pointerup', stopRep);
     el.addEventListener('pointercancel', stopRep);
+    el.addEventListener('lostpointercapture', stopRep);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
     return el;
   }

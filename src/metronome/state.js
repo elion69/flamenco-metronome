@@ -46,6 +46,7 @@ export function defaults() {
     flash: true,
     haptics: false,
     wake: true,
+    background: true, // keep playing when you switch apps, lock the phone or open the camera
     volume: 0.8,
     latencyMs: 0,
     dotTap: 'tempo', // 'tempo': tap = tap tempo, hold = start/stop. 'startstop': tap = start/stop.

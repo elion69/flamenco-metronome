@@ -35,10 +35,15 @@ Clicks are booked ahead on the audio clock (lookahead scheduling): ~0.2 s ahead 
 start time, so there is no drift. A near-silent noise bed keeps Android's audio alive with the
 screen off, the same trick the Interval Timer uses.
 
+"Keep playing when you leave the app" (Settings, on by default) also loops a 6-second, nearly
+silent sound in an `<audio>` element and sets Media Session details, so Android treats the click
+like music playback: it keeps going when you switch apps or open the camera, and shows a
+notification with play and pause. Like any music app, it can pause other music.
+
 ## Files
 
 - `src/metronome/` — tempo, rhythm, palos, engine, trainers, practice timer, practice log and state
-  are pure modules with tests; `sounds.js`, `scheduler.js`, `wake.js` and `mount.js` are the browser parts.
+  are pure modules with tests; `sounds.js`, `scheduler.js`, `wake.js`, `background.js` and `mount.js` are the browser parts.
 - `src/activity/` — the shared activity log core and outbox. Keep these two files identical to
   `src/activity/` in elion69/counter and elion69/interval-timer (taken from counter 3a77c07, 11/27/26).
 - `sw.js` — offline copy. `manifest.webmanifest`, `icons/` — install.

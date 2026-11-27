@@ -1,5 +1,5 @@
 // Offline copy. Network first (so a new version shows up on the next open), cache as the fallback.
-const CACHE = 'metronome-v2';
+const CACHE = 'metronome-v3';
 const CORE = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const CORE = [
   './src/metronome/sounds.js',
   './src/metronome/scheduler.js',
   './src/metronome/wake.js',
+  './src/metronome/background.js',
   './src/activity/activity-core.js',
   './src/activity/outbox.js',
 ];
