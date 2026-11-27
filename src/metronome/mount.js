@@ -18,7 +18,7 @@ import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.1.2';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -705,7 +705,7 @@ export function mount(root) {
     body.append(row(null,
       pill(r.running ? 'Pause' : 'Start', () => { toggleTimer(); renderSheet(); }, 'primary'),
       pill('Reset', () => { setTimer(Timer.reset(timer)); renderSheet(); })));
-    body.append(note('The timer starts by itself when you start the click. Tap the clock to pause, hold it to reset.'));
+    body.append(note(`The timer starts by itself when you start the click. Tap the clock to pause, hold it to reset. Version ${VERSION}.`));
   }
 
   function trainerSheet(body) {
