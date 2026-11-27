@@ -1,5 +1,5 @@
 // Offline copy. Network first (so a new version shows up on the next open), cache as the fallback.
-const CACHE = 'metronome-v1';
+const CACHE = 'metronome-v2';
 const CORE = [
   './',
   './index.html',

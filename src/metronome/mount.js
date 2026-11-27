@@ -503,7 +503,8 @@ export function mount(root) {
   function flash(level, dur) {
     const ms = Math.max(60, Math.min(220, dur * 600));
     face.animate?.(
-      [{ filter: `brightness(${level >= 3 ? 1.9 : level === 2 ? 1.55 : 1.25})`, transform: `scale(${level >= 3 ? 1.04 : 1.02})` }, { filter: 'brightness(1)', transform: 'scale(1)' }],
+      // Brightness only. Animating transform here would replace the face's centering translate and throw it off-center.
+      [{ filter: `brightness(${level >= 3 ? 1.9 : level === 2 ? 1.55 : 1.25})` }, { filter: 'brightness(1)' }],
       { duration: ms, easing: 'ease-out' },
     );
   }

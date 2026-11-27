@@ -15,6 +15,7 @@
   --btn: #1a1a1a;
   --btn-on: #2c2c2c;
   --face-idle: #141414;
+  --face-run: #b8124f;
   --dot-normal: #3d3d3d;
   --font: Roboto, 'Segoe UI', system-ui, -apple-system, sans-serif;
   color-scheme: dark;
@@ -34,6 +35,7 @@
   --btn: #e3e3e3;
   --btn-on: #cbcbcb;
   --face-idle: #fff;
+  --face-run: #a3003c;
   --dot-normal: #b9b9b9;
   color-scheme: light;
 }
@@ -120,7 +122,8 @@ svg { display: block; }
   color: var(--fg);
   touch-action: none;
 }
-.face.is-running { background: var(--pink); border-color: var(--pink); color: #fff; }
+/* Running face: a deeper pink than the Interval Timer's, so the two apps don't look alike at a glance. */
+.face.is-running { background: var(--face-run); border-color: var(--face-run); color: #fff; }
 .face.is-running.is-silent { background: var(--track); border-color: var(--track); color: var(--fg); }
 .face-bpm { font-size: clamp(44px, 15cqmin, 92px); font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
 .face-mark { font-size: clamp(17px, 4.8cqmin, 26px); font-weight: 600; letter-spacing: 0.02em; }
