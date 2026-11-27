@@ -57,10 +57,10 @@ export function createKeepAlive(ctx) {
     start() {
       if (src) return;
       gain = ctx.createGain();
-      gain.gain.value = 0.0012;
+      gain.gain.value = 0.0002; // about -74 dB of low rumble: keeps Android's audio awake, never heard
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 400;
+      lp.frequency.value = 150;
       src = ctx.createBufferSource();
       src.buffer = noiseBuffer(ctx);
       src.loop = true;

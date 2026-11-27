@@ -9,7 +9,8 @@
 const SECONDS = 6; // Android shows a media notification only for media of 5 seconds or more
 const RATE = 8000;
 
-/** A mono 16-bit WAV of very quiet noise (about -66 dB): inaudible, but real audio. */
+/** A mono 16-bit WAV of the quietest possible non-silent signal (a 1-step dither, about -90 dB):
+ * inaudible even on a boosted phone speaker, but real audio, so Android still counts it as playing. */
 export function quietWav(seconds = SECONDS, rate = RATE) {
   const n = Math.round(seconds * rate);
   const buf = new ArrayBuffer(44 + n * 2);
@@ -31,7 +32,7 @@ export function quietWav(seconds = SECONDS, rate = RATE) {
   let seed = 12345;
   for (let i = 0; i < n; i += 1) {
     seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    v.setInt16(44 + i * 2, ((seed / 0x7fffffff) * 2 - 1) * 16, true);
+    v.setInt16(44 + i * 2, (seed & 0x10000) ? 1 : -1, true);
   }
   return buf;
 }
