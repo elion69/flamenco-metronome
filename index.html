@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="description" content="Tap-tempo metronome with a flamenco compás ring, practice timer, trainers and a practice log." />
+    <title>Metronome</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./src/styles.css" />
+    <script>
+      // Theme before first paint, so light mode doesn't flash black.
+      try {
+        var saved = JSON.parse(localStorage.getItem('metronome.state.v1') || '{}');
+        if (saved.theme === 'light') document.documentElement.dataset.theme = 'light';
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <main id="app"><div class="boot">Loading…</div></main>
+    <script>
+      // If something breaks, say so on screen with a way out, instead of a blank page.
+      (function () {
+        function panel(msg) {
+          if (document.querySelector('.err')) return;
+          var d = document.createElement('div');
+          d.className = 'err';
+          d.innerHTML = '<b>Something went wrong.</b><div style="margin-top:6px;opacity:.85"></div>' +
+            '<button data-a="reload">Reload</button><button data-a="fresh">Clear the offline copy and reload</button>';
+          d.querySelector('div').textContent = String(msg || '').slice(0, 300);
+          d.addEventListener('click', function (e) {
+            var a = e.target.getAttribute && e.target.getAttribute('data-a');
+            if (a === 'reload') location.reload();
+            if (a === 'fresh') {
+              var jobs = [];
+              if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+              if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+              Promise.all(jobs).finally(function () { location.reload(); });
+            }
+          });
+          document.body.appendChild(d);
+        }
+        window.__metronomePanel = panel;
+        window.addEventListener('error', function (e) { panel(e.message); });
+        window.addEventListener('unhandledrejection', function (e) { var r = e.reason; if (r && r.name === 'AbortError') return; panel(r && r.message ? r.message : r); });
+        setTimeout(function () { if (!window.__metronomeReady) panel('The app did not start. Reload, or clear the offline copy.'); }, 8000);
+      })();
+    </script>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

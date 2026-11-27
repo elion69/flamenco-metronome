@@ -1,0 +1,12 @@
+{
+  "name": "metronome",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tap-tempo and flamenco compás metronome PWA for Lorn. No dependencies.",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "icons": "node scripts/make-icons.mjs",
+    "serve": "python3 -m http.server 5180"
+  }
+}
