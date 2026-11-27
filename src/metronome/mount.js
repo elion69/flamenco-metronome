@@ -18,7 +18,7 @@ import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.1.3';
+export const VERSION = '1.2.0';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -427,7 +427,8 @@ export function mount(root) {
     let cap;
     if (r.mode === 'down') {
       const mins = Math.round(timer.durationMs / 60000);
-      cap = r.done ? 'block done · hold to reset' : r.running ? `${mins} min block` : r.elapsedMs ? 'paused · tap to go on' : `${mins} min block · tap to start`;
+      const blk = state.timer.repeat ? `block ${(timer.rounds || 0) + 1} · ${mins} min · repeat` : `${mins} min block`;
+      cap = r.done ? 'block done · hold to reset' : r.running ? blk : r.elapsedMs ? 'paused · tap to go on' : `${blk} · tap to start`;
     } else {
       cap = r.running ? 'stopwatch' : r.ms ? 'stopwatch paused' : 'stopwatch · tap to start';
     }
@@ -533,11 +534,19 @@ export function mount(root) {
     renderClock();
     const r = Timer.read(timer, Date.now());
     if (r.finished) {
-      setTimer(Timer.markFired(timer, Date.now()));
+      const mins = Math.round(timer.durationMs / 60000);
       if (state.timer.chime) { const { ctx: c, out } = context(); playChime(c, out); }
       vibrate([180, 90, 180]);
-      if (state.timer.autoStop && scheduler.running) stop();
-      toast(`${Math.round(timer.durationMs / 60000)} minute block done`);
+      if (state.timer.repeat) {
+        // Repeat: chime, then the next block starts at once. The click keeps going.
+        setTimer(Timer.repeat(timer, Date.now()));
+        toast(`Block ${timer.rounds} done · block ${timer.rounds + 1} started`);
+      } else {
+        setTimer(Timer.markFired(timer, Date.now()));
+        if (state.timer.autoStop && scheduler.running) stop();
+        toast(`${mins} minute block done`);
+      }
+      if (openSheet === 'timer') renderSheet();
     }
   }, 250);
 
@@ -698,7 +707,8 @@ export function mount(root) {
       body.append(row('Block', grid([5, 10, 15, 20, 30, 45].map((m) => [m, `${m} min`]), tcfg.minutes, (m) => setT({ minutes: m }, true))));
       body.append(stepper('Custom', tcfg.minutes, (m) => setT({ minutes: m }, true), { min: 1, max: 180, unit: 'min' }));
       body.append(toggleRow('Gentle chime at the end', tcfg.chime, (v) => setT({ chime: v })));
-      body.append(toggleRow('Stop the click at the end', tcfg.autoStop, (v) => setT({ autoStop: v })));
+      body.append(toggleRow('Repeat', tcfg.repeat, (v) => setT({ repeat: v }), 'At zero it chimes and starts the next block by itself; the click keeps going'));
+      if (!tcfg.repeat) body.append(toggleRow('Stop the click at the end', tcfg.autoStop, (v) => setT({ autoStop: v })));
     }
     body.append(toggleRow('Pause the timer when the click stops', tcfg.followClick, (v) => setT({ followClick: v }), 'Off: the block keeps running while you rest or talk'));
     const r = Timer.read(timer, Date.now());

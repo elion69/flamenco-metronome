@@ -147,3 +147,17 @@ test('exports', () => {
   assert.ok(csv[1].includes('"a, b"'));
   assert.equal(toText(h, { names: { solea: 'Soleá' } }), '- 2026-11-27 19:00-19:20: Soleá, 90-110 BPM, 20 min (a, b)');
 });
+
+test('countdown repeat starts the next block from zero, counts rounds, carries overshoot', async () => {
+  const T = await import('../src/metronome/practice-timer.js');
+  let t = T.start(T.newTimer('down', 1), 0);
+  assert.equal(T.read(t, 60_000).finished, true);
+  t = T.repeat(t, 60_250); // checked 250 ms late
+  assert.equal(t.rounds, 1);
+  assert.equal(T.read(t, 60_250).finished, false);
+  assert.equal(T.read(t, 60_250).ms, 59_750); // the late 250 ms counts toward block 2
+  assert.equal(T.read(t, 120_000).finished, true);
+  t = T.repeat(t, 120_000);
+  assert.equal(t.rounds, 2);
+  assert.equal(T.reset(t).rounds, 0);
+});

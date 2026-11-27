@@ -52,7 +52,7 @@ export function defaults() {
     dotTap: 'tempo', // 'tempo': tap = tap tempo, hold = start/stop. 'startstop': tap = start/stop.
     startOnTaps: false,
     sounds: { meter: kit('woodblock'), compas: kit('flamenco') },
-    timer: { mode: 'up', minutes: 10, chime: true, autoStop: true, followClick: false },
+    timer: { mode: 'up', minutes: 10, chime: true, autoStop: true, repeat: false, followClick: false },
     speed: { on: false, start: 80, target: 120, step: 4, every: 4, unit: 'bars', atTarget: 'hold' },
     gap: { on: false, play: 2, mute: 2 },
     dropPct: 0,
@@ -116,7 +116,7 @@ export function presetFrom(s, name) {
   for (const f of PRESET_FIELDS) p[f] = s[f];
   p.levels = isEdited(s) ? [...s.levels[levelsKey(s)]] : null;
   p.sounds = { ...s.sounds[s.mode === 'compas' ? 'compas' : 'meter'] };
-  p.timer = { mode: s.timer.mode, minutes: s.timer.minutes };
+  p.timer = { mode: s.timer.mode, minutes: s.timer.minutes, repeat: !!s.timer.repeat };
   p.speed = { ...s.speed };
   p.gap = { ...s.gap };
   return p;

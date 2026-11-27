@@ -1,10 +1,11 @@
 // practice-timer.js: countdown block or count-up stopwatch. Pure functions on a plain object,
 // so it can be saved and survive a reload.
 //
-// t = { mode: 'down' | 'up', durationMs, accMs, since: ms | null, firedEnd: boolean }
+// t = { mode: 'down' | 'up', durationMs, accMs, since: ms | null, firedEnd: boolean, rounds: number }
+// rounds counts the blocks already finished when the countdown repeats.
 
 export function newTimer(mode = 'down', minutes = 10) {
-  return { mode, durationMs: Math.round(minutes * 60_000), accMs: 0, since: null, firedEnd: false };
+  return { mode, durationMs: Math.round(minutes * 60_000), accMs: 0, since: null, firedEnd: false, rounds: 0 };
 }
 
 export function elapsedMs(t, now) {
@@ -27,7 +28,7 @@ export function pause(t, now) {
 }
 
 export function reset(t) {
-  return { ...t, accMs: 0, since: null, firedEnd: false };
+  return { ...t, accMs: 0, since: null, firedEnd: false, rounds: 0 };
 }
 
 export function setMinutes(t, minutes) {
@@ -60,6 +61,15 @@ export function read(t, now) {
 /** Stop at zero and remember the end was handled. */
 export function markFired(t, now) {
   return { ...pause(t, now), accMs: t.durationMs, firedEnd: true };
+}
+
+/**
+ * Repeat: the finished block starts over by itself. Any time already past zero counts toward
+ * the new block, so blocks stay exactly the set length end to end (no drift from the check rate).
+ */
+export function repeat(t, now) {
+  const over = Math.max(0, elapsedMs(t, now) - t.durationMs);
+  return { ...t, accMs: Math.min(over, t.durationMs), since: now, firedEnd: false, rounds: (t.rounds || 0) + 1 };
 }
 
 /** 9:05, 59:59, 1:02:03. Countdowns round up so 0:00 means done. */
