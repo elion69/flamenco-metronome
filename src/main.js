@@ -5,7 +5,19 @@ window.metronome = mount(root);
 window.__metronomeReady = true;
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('./sw.js').then((reg) => {
+  // When an update takes over, reload once so the new version runs now, not on the open after next.
+  // Never in the middle of playing: then it waits until the click is stopped.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  const reloadWhenStopped = () => {
+    if (reloading) return;
+    if (window.metronome?.scheduler?.running) { setTimeout(reloadWhenStopped, 2000); return; }
+    reloading = true;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadWhenStopped(); });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+    reg.update?.().catch(() => {});
     // Precache what this page loaded, so the next launch works with no signal.
     const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
     const send = () => reg.active?.postMessage({ type: 'cache', urls: [location.href, ...urls] });

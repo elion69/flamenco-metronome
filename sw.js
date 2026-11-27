@@ -1,5 +1,7 @@
 // Offline copy. Network first (so a new version shows up on the next open), cache as the fallback.
-const CACHE = 'metronome-v3';
+// Every network fetch skips the browser's own HTTP cache (GitHub Pages lets it keep files for 10
+// minutes), so a phone never runs a stale mix of old and new files after an update.
+const CACHE = 'metronome-v4';
 const CORE = [
   './',
   './index.html',
@@ -28,8 +30,10 @@ const CORE = [
   './src/activity/outbox.js',
 ];
 
+const fresh = (u) => new Request(u, { cache: 'no-cache', credentials: 'same-origin' });
+
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE.map(fresh))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -45,7 +49,7 @@ self.addEventListener('message', (e) => {
   if (d.type === 'SKIP_WAITING') self.skipWaiting();
   if (d.type === 'cache' && Array.isArray(d.urls)) {
     const same = d.urls.filter((u) => { try { return new URL(u).origin === self.location.origin; } catch { return false; } });
-    caches.open(CACHE).then((c) => Promise.all(same.map((u) => c.add(u).catch(() => {}))));
+    caches.open(CACHE).then((c) => Promise.all(same.map((u) => c.add(fresh(u)).catch(() => {}))));
   }
 });
 
@@ -53,7 +57,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(fresh(req.url))
       .then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
         return res;
