@@ -18,7 +18,7 @@ import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;

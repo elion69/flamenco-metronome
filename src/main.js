@@ -18,6 +18,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) reloadWhenStopped(); });
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
     reg.update?.().catch(() => {});
+    // Coming back to the app (from recents or another app) also checks for an update, so a new
+    // version arrives without having to swipe the app away first.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update?.().catch(() => {}); });
     // Precache what this page loaded, so the next launch works with no signal.
     const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((u) => u.startsWith(location.origin));
     const send = () => reg.active?.postMessage({ type: 'cache', urls: [location.href, ...urls] });

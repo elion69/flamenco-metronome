@@ -1,7 +1,7 @@
 // Offline copy. Network first (so a new version shows up on the next open), cache as the fallback.
 // Every network fetch skips the browser's own HTTP cache (GitHub Pages lets it keep files for 10
 // minutes), so a phone never runs a stale mix of old and new files after an update.
-const CACHE = 'metronome-v7';
+const CACHE = 'metronome-v8';
 const CORE = [
   './',
   './index.html',
