@@ -15,10 +15,9 @@ test('the background sound is a 6-second mono 16-bit WAV, long enough for a medi
   assert.ok(seconds >= 5, `${seconds} s`);
 });
 
-test('the background sound is nearly silent', () => {
+test('the background sound is digital silence (any signal hissed on the phone speaker)', () => {
   const v = new DataView(quietWav());
   let peak = 0;
   for (let o = 44; o < v.byteLength; o += 2) peak = Math.max(peak, Math.abs(v.getInt16(o, true)));
-  assert.ok(peak > 0, 'not digital silence');
-  assert.ok(peak <= 32, `peak ${peak} of 32767`);
+  assert.equal(peak, 0);
 });

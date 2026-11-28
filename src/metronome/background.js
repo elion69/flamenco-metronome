@@ -2,15 +2,16 @@
 //
 // Android treats a page that is playing a media file as "playing music": it gets a media
 // notification with a pause button and is not put to sleep in the background. So while the
-// click runs we loop a 6-second, nearly silent sound in an <audio> element and tell Android
+// click runs we loop a 6-second silent sound in an <audio> element and tell Android
 // what is playing. The clicks themselves still come from Web Audio, booked ahead on the audio
 // clock (see scheduler.js). Like any music app, this can pause other music that is playing.
 
 const SECONDS = 6; // Android shows a media notification only for media of 5 seconds or more
 const RATE = 8000;
 
-/** A mono 16-bit WAV of the quietest possible non-silent signal (a 1-step dither, about -90 dB):
- * inaudible even on a boosted phone speaker, but real audio, so Android still counts it as playing. */
+/** A mono 16-bit WAV of digital silence. Android still treats the looping file as media that is
+ * playing (notification, no background sleep). Any signal at all, even a 1-step dither, came out
+ * of Lorn's S24 Ultra speaker as a steady hiss (sound test 9, 11-27-26), so this stays all zeros. */
 export function quietWav(seconds = SECONDS, rate = RATE) {
   const n = Math.round(seconds * rate);
   const buf = new ArrayBuffer(44 + n * 2);
@@ -29,11 +30,7 @@ export function quietWav(seconds = SECONDS, rate = RATE) {
   v.setUint16(34, 16, true);
   str(36, 'data');
   v.setUint32(40, n * 2, true);
-  let seed = 12345;
-  for (let i = 0; i < n; i += 1) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    v.setInt16(44 + i * 2, (seed & 0x10000) ? 1 : -1, true);
-  }
+  // the samples stay 0: an ArrayBuffer starts zero-filled
   return buf;
 }
 
