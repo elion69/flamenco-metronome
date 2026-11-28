@@ -1,6 +1,10 @@
 import { mount } from './metronome/mount.js';
 
 const root = document.getElementById('app');
+
+// Turn with the phone. The installed app was set to portrait only; this unlocks it right away,
+// before Android picks up the new manifest.
+try { screen.orientation?.lock?.('any')?.catch?.(() => {}); } catch { /* not supported here */ }
 window.metronome = mount(root);
 window.__metronomeReady = true;
 

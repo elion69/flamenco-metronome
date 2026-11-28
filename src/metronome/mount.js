@@ -18,7 +18,7 @@ import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -216,9 +216,9 @@ export function mount(root) {
 
   function start(at) {
     context();
-    keepAlive.start();
     setTimer(Timer.start(timer, Date.now())); // a finished block starts fresh
     scheduler.start(at);
+    syncKeepAlive();
     wake.setActive(state.wake);
     if (state.background) bg.start(bgMeta());
     log.start(snap(state.speed.on ? state.speed.start : state.bpm));
@@ -236,6 +236,15 @@ export function mount(root) {
     lastPos = null;
     render();
   }
+
+  // The screen-off keep-alive bed only runs while the app is out of sight (screen off, another
+  // app, camera). With the app on screen only the clicks play, so the speaker is quiet between them.
+  function syncKeepAlive() {
+    if (!keepAlive) return;
+    if (scheduler.running && document.visibilityState === 'hidden') keepAlive.start();
+    else keepAlive.stop();
+  }
+  document.addEventListener('visibilitychange', syncKeepAlive);
 
   function toggle() {
     if (scheduler.running) stop();
@@ -451,7 +460,7 @@ export function mount(root) {
     const trainer = [state.speed.on && 'speed trainer', state.gap.on && 'gap trainer', state.dropPct > 0 && `drop ${state.dropPct}%`].filter(Boolean).join(' · ');
     info.replaceChildren(
       h('span', { class: 'info-main' }, `${what}${state.subdivision !== 'quarter' ? ` · ${sub.label}` : ''}${eighth}`),
-      trainer ? h('span', { class: 'info-sub' }, trainer) : null,
+      ...(trainer ? [h('span', { class: 'info-sub' }, trainer)] : []), // replaceChildren would print a null as "null"
     );
     chipEls.rhythm.textContent = state.mode === 'compas' ? paloName(state.palo) : meterById(state.meter).label;
     const kit = state.sounds[state.mode === 'compas' ? 'compas' : 'meter'];

@@ -253,6 +253,25 @@ svg { display: block; }
   .clock-time { font-size: 38px; }
 }
 
+/* landscape phone: ring on the left, everything else on the right */
+@media (orientation: landscape) and (max-height: 600px) {
+  .app {
+    max-width: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'stage top' 'stage info' 'stage nudges' 'stage chips' 'stage controls';
+    column-gap: 18px;
+    padding-left: max(14px, env(safe-area-inset-left));
+    padding-right: max(14px, env(safe-area-inset-right));
+  }
+  .top { grid-area: top; }
+  .stage { grid-area: stage; min-height: 0; }
+  .info { grid-area: info; align-self: end; }
+  .nudges { grid-area: nudges; }
+  .chips { grid-area: chips; grid-template-columns: repeat(3, 1fr); }
+  .controls { grid-area: controls; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sheet, .sheet-backdrop, .switch span, .toast { transition: none; }
 }
