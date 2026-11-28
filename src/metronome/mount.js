@@ -18,7 +18,7 @@ import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -837,6 +837,7 @@ export function mount(root) {
     body.append(stepper('Bluetooth delay', state.latencyMs, (v) => set({ latencyMs: v }, { rewind: false }), { min: 0, max: 500, step: 10, unit: 'ms' }));
     body.append(note('With Bluetooth earbuds the sound arrives late. Raise this until the flash lines up with what you hear. Around 150 to 250 ms is common.'));
     body.append(note(`Metronome ${VERSION}. Works offline once opened. Sounds are made on the phone; nothing is downloaded.`));
+    body.append(note(`Rotation: ${window.__rotation || 'unknown'} · screen ${screen.orientation?.type || '?'} · ${matchMedia('(display-mode: standalone)').matches ? 'installed app' : 'browser tab'}`));
   }
 
   function download(name, text, type) {

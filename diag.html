@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metronome sound test</title>
+<style>
+  body { background: #000; color: #fff; font: 18px Roboto, system-ui, sans-serif; margin: 0; padding: 18px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #bbb; margin: 6px 0 14px; line-height: 1.35; }
+  button { display: block; width: 100%; min-height: 64px; margin: 10px 0; border: 0; border-radius: 16px; background: #2a2a2a; color: #fff; font: 600 19px Roboto, system-ui, sans-serif; text-align: left; padding: 10px 18px; }
+  button.on { background: #ff2d78; }
+  button.stop { background: #444; text-align: center; }
+  #log { color: #7fe3ff; font-size: 15px; white-space: pre-wrap; margin-top: 14px; }
+</style>
+</head>
+<body>
+<h1>Sound test</h1>
+<p>Phone speaker, volume where you practice. Tap one test at a time and listen between the clicks. Then tell Claude which numbers hiss.</p>
+
+<button data-t="1">1 · Click, low-latency audio (how the metronome plays now)</button>
+<button data-t="2">2 · Click, standard audio</button>
+<button data-t="3">3 · Click from a sound file (no Web Audio)</button>
+<button data-t="4">4 · No click: low-latency audio left open, silent</button>
+<button data-t="5">5 · No click: standard audio left open, silent</button>
+<button class="stop" id="stop">Stop</button>
+
+<div id="log"></div>
+
+<script>
+const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
+let ctx = null, timer = null, audioEls = [];
+
+function stopAll() {
+  clearInterval(timer); timer = null;
+  if (ctx) { ctx.close().catch(() => {}); ctx = null; }
+  audioEls.forEach((a) => a.pause()); audioEls = [];
+  document.querySelectorAll('button[data-t]').forEach((b) => b.classList.remove('on'));
+}
+
+function clickAt(c, t) {
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'square'; o.frequency.value = 1500;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.001);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+  g.gain.setValueAtTime(0, t + 0.035);
+  o.connect(g).connect(c.destination);
+  o.start(t); o.stop(t + 0.05);
+}
+
+function clickWav() {
+  const rate = 44100, n = Math.round(rate * 0.05), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const env = Math.exp(-i / (rate * 0.006));
+    const sq = Math.sin(2 * Math.PI * 1500 * i / rate) > 0 ? 1 : -1;
+    v.setInt16(44 + i * 2, Math.round(sq * env * 0.3 * 32767), true);
+  }
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+
+function startWebAudio(hint, withClicks) {
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: hint });
+  ctx.resume();
+  log(`${hint}: sample rate ${ctx.sampleRate}, base latency ${Math.round((ctx.baseLatency || 0) * 1000)} ms, output latency ${Math.round((ctx.outputLatency || 0) * 1000)} ms`);
+  if (!withClicks) return;
+  let next = ctx.currentTime + 0.1;
+  const fill = () => { while (next < ctx.currentTime + 0.3) { clickAt(ctx, next); next += 0.6; } };
+  fill(); timer = setInterval(fill, 50);
+}
+
+document.querySelectorAll('button[data-t]').forEach((b) => b.addEventListener('click', () => {
+  const t = b.dataset.t;
+  stopAll();
+  b.classList.add('on');
+  if (t === '1') startWebAudio('interactive', true);
+  if (t === '2') startWebAudio('playback', true);
+  if (t === '3') {
+    const url = clickWav();
+    const play = () => { const a = new Audio(url); audioEls.push(a); if (audioEls.length > 4) audioEls.shift(); a.play().catch((e) => log('file click blocked: ' + e.message)); };
+    play(); timer = setInterval(play, 600);
+  }
+  if (t === '4') startWebAudio('interactive', false);
+  if (t === '5') startWebAudio('playback', false);
+}));
+document.getElementById('stop').addEventListener('click', stopAll);
+
+// rotation facts, for the second problem
+const standalone = matchMedia('(display-mode: standalone)').matches;
+log(`screen: ${screen.orientation ? screen.orientation.type : 'unknown'} · opened as ${standalone ? 'installed app' : 'browser tab'}`);
+</script>
+</body>
+</html>

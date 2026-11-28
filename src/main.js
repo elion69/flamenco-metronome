@@ -4,7 +4,12 @@ const root = document.getElementById('app');
 
 // Turn with the phone. The installed app was set to portrait only; this unlocks it right away,
 // before Android picks up the new manifest.
-try { screen.orientation?.lock?.('any')?.catch?.(() => {}); } catch { /* not supported here */ }
+window.__rotation = 'not tried';
+try {
+  const p = screen.orientation?.lock?.('any');
+  if (p) p.then(() => { window.__rotation = 'unlocked'; }, (e) => { window.__rotation = `refused (${e && e.name})`; });
+  else window.__rotation = 'not supported';
+} catch (e) { window.__rotation = `error (${e && e.name})`; }
 window.metronome = mount(root);
 window.__metronomeReady = true;
 
