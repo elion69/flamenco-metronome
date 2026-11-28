@@ -161,3 +161,19 @@ test('countdown repeat starts the next block from zero, counts rounds, carries o
   assert.equal(t.rounds, 2);
   assert.equal(T.reset(t).rounds, 0);
 });
+
+test('overtime: past zero the clock counts up, pause and resume keep the overtime', async () => {
+  const T = await import('../src/metronome/practice-timer.js');
+  let t = T.start(T.newTimer('down', 1), 0);
+  assert.equal(T.read(t, 60_000).finished, true);
+  t = T.startOver(t);
+  let r = T.read(t, 90_000);
+  assert.equal(r.over, true);
+  assert.equal(r.finished, false);
+  assert.equal(r.done, false);
+  assert.equal(r.ms, 30_000);
+  t = T.pause(t, 90_000);
+  t = T.start(t, 200_000); // resuming must not reset the block
+  assert.equal(T.read(t, 210_000).ms, 40_000);
+  assert.equal(T.reset(t).over, false);
+});

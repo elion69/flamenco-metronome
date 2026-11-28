@@ -78,6 +78,7 @@ svg { display: block; }
 .clock-cap { font-size: 15px; color: var(--muted); text-transform: lowercase; }
 .clock.is-running .clock-time { font-weight: 300; }
 .clock.is-done .clock-time { color: var(--chip); }
+.clock.is-over .clock-time { color: #ffb020; }
 
 /* ---- the ring and the big dot ---- */
 .stage { container-type: size; display: grid; place-items: center; min-height: 220px; }

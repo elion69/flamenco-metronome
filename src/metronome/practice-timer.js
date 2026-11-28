@@ -3,9 +3,10 @@
 //
 // t = { mode: 'down' | 'up', durationMs, accMs, since: ms | null, firedEnd: boolean, rounds: number }
 // rounds counts the blocks already finished when the countdown repeats.
+// over: true once a countdown has passed zero and keeps counting (overtime).
 
 export function newTimer(mode = 'down', minutes = 10) {
-  return { mode, durationMs: Math.round(minutes * 60_000), accMs: 0, since: null, firedEnd: false, rounds: 0 };
+  return { mode, durationMs: Math.round(minutes * 60_000), accMs: 0, since: null, firedEnd: false, rounds: 0, over: false };
 }
 
 export function elapsedMs(t, now) {
@@ -18,7 +19,7 @@ export function isRunning(t) {
 
 export function start(t, now) {
   if (t.since != null) return t;
-  if (t.mode === 'down' && elapsedMs(t, now) >= t.durationMs) return { ...reset(t), since: now };
+  if (t.mode === 'down' && !t.over && elapsedMs(t, now) >= t.durationMs) return { ...reset(t), since: now };
   return { ...t, since: now };
 }
 
@@ -28,7 +29,7 @@ export function pause(t, now) {
 }
 
 export function reset(t) {
-  return { ...t, accMs: 0, since: null, firedEnd: false, rounds: 0 };
+  return { ...t, accMs: 0, since: null, firedEnd: false, rounds: 0, over: false };
 }
 
 export function setMinutes(t, minutes) {
@@ -47,11 +48,14 @@ export function read(t, now) {
   const el = elapsedMs(t, now);
   if (t.mode === 'up') return { ms: el, elapsedMs: el, finished: false, running: isRunning(t), mode: 'up' };
   const remaining = Math.max(0, t.durationMs - el);
+  const overMs = t.over ? Math.max(0, el - t.durationMs) : 0;
   return {
-    ms: remaining,
+    ms: t.over ? overMs : remaining,
+    overMs,
+    over: !!t.over,
     elapsedMs: Math.min(el, t.durationMs),
     finished: remaining === 0 && !t.firedEnd,
-    done: remaining === 0,
+    done: remaining === 0 && !t.over,
     running: isRunning(t),
     mode: 'down',
     progress: t.durationMs ? Math.min(1, el / t.durationMs) : 0,
@@ -61,6 +65,11 @@ export function read(t, now) {
 /** Stop at zero and remember the end was handled. */
 export function markFired(t, now) {
   return { ...pause(t, now), accMs: t.durationMs, firedEnd: true };
+}
+
+/** Overtime: the end was handled (chimed) but the clock keeps running and counts past zero. */
+export function startOver(t) {
+  return { ...t, firedEnd: true, over: true };
 }
 
 /**
