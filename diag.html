@@ -23,16 +23,24 @@
 <button data-t="3">3 · Click from a sound file (no Web Audio)</button>
 <button data-t="4">4 · No click: low-latency audio left open, silent</button>
 <button data-t="5">5 · No click: standard audio left open, silent</button>
+<button data-t="6">6 · Metronome's own woodblock click and sound chain</button>
+<button data-t="7">7 · Metronome's own plain click and sound chain</button>
+<button data-t="8">8 · No click: the screen-off keep-alive sound alone</button>
+<button data-t="9">9 · No click: the "keep playing" background loop alone</button>
 <button class="stop" id="stop">Stop</button>
 
 <div id="log"></div>
 
-<script>
+<script type="module">
+import { createOutput, createKeepAlive, playClick } from './src/metronome/sounds.js';
+import { quietWav } from './src/metronome/background.js';
+let extra = null;
 const log = (s) => { document.getElementById('log').textContent += s + '\n'; };
 let ctx = null, timer = null, audioEls = [];
 
 function stopAll() {
   clearInterval(timer); timer = null;
+  try { extra?.stop?.(); } catch {} extra = null;
   if (ctx) { ctx.close().catch(() => {}); ctx = null; }
   audioEls.forEach((a) => a.pause()); audioEls = [];
   document.querySelectorAll('button[data-t]').forEach((b) => b.classList.remove('on'));
@@ -87,6 +95,22 @@ document.querySelectorAll('button[data-t]').forEach((b) => b.addEventListener('c
   }
   if (t === '4') startWebAudio('interactive', false);
   if (t === '5') startWebAudio('playback', false);
+  if (t === '6' || t === '7') {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); ctx.resume();
+    const out = createOutput(ctx, 0.8);
+    const voice = t === '6' ? 'woodblock' : 'click';
+    let next = ctx.currentTime + 0.1, n = 0;
+    const fill = () => { while (next < ctx.currentTime + 0.3) { playClick(ctx, out.input, { time: next, level: n % 4 === 0 ? 3 : 1, kind: 'beat', voice }); n++; next += 0.6; } };
+    fill(); timer = setInterval(fill, 50);
+  }
+  if (t === '8') {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }); ctx.resume();
+    extra = createKeepAlive(ctx); extra.start();
+  }
+  if (t === '9') {
+    const a = new Audio(URL.createObjectURL(new Blob([quietWav()], { type: 'audio/wav' }))); a.loop = true;
+    a.play().catch((e) => log('loop blocked: ' + e.message)); audioEls.push(a);
+  }
 }));
 document.getElementById('stop').addEventListener('click', stopAll);
 
