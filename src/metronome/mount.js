@@ -18,7 +18,7 @@ import { createBackgroundPlayer } from './background.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.4.1';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -226,13 +226,13 @@ export function mount(root) {
     render();
   }
 
-  function stop() {
+  function stop({ keepTimer = false } = {}) {
     scheduler.stop();
     keepAlive?.stop();
     bg.stop();
     wake.setActive(false);
     log.stop(snap());
-    if (state.timer.followClick) setTimer(Timer.pause(timer, Date.now()));
+    if (state.timer.followClick && !keepTimer) setTimer(Timer.pause(timer, Date.now()));
     lastPos = null;
     render();
   }
@@ -551,10 +551,13 @@ export function mount(root) {
       if (state.timer.repeat) {
         // Repeat: chime, then the next block starts at once. The click keeps going.
         setTimer(Timer.repeat(timer, Date.now()));
+        if (state.timer.autoStop && scheduler.running) stop({ keepTimer: true }); // the next block runs on
         toast(`Block ${timer.rounds} done · block ${timer.rounds + 1} started`);
       } else if (state.timer.overtime) {
         // Overtime: chime, then keep counting up past zero so you can see how far you went over.
+        // "Stop the click at the end" still applies: the click can stop while the clock counts on.
         setTimer(Timer.startOver(timer));
+        if (state.timer.autoStop && scheduler.running) stop({ keepTimer: true }); // the overtime count runs on
         toast(`${mins} minute block done · counting over`);
       } else {
         setTimer(Timer.markFired(timer, Date.now()));
@@ -722,9 +725,10 @@ export function mount(root) {
       body.append(row('Block', grid([5, 10, 15, 20, 30, 45].map((m) => [m, `${m} min`]), tcfg.minutes, (m) => setT({ minutes: m }, true))));
       body.append(stepper('Custom', tcfg.minutes, (m) => setT({ minutes: m }, true), { min: 1, max: 180, unit: 'min' }));
       body.append(toggleRow('Gentle chime at the end', tcfg.chime, (v) => setT({ chime: v })));
-      body.append(toggleRow('Repeat', tcfg.repeat, (v) => setT({ repeat: v }), 'At zero it chimes and starts the next block by itself; the click keeps going'));
-      if (!tcfg.repeat) body.append(toggleRow('Keep counting past zero', tcfg.overtime, (v) => setT({ overtime: v }), 'At zero it chimes, the click keeps going, and the clock counts up (+1:30) so you see how far over you went'));
-      if (!tcfg.repeat && !tcfg.overtime) body.append(toggleRow('Stop the click at the end', tcfg.autoStop, (v) => setT({ autoStop: v })));
+      body.append(toggleRow('Repeat', tcfg.repeat, (v) => setT({ repeat: v }), 'At zero it chimes and starts the next block by itself'));
+      if (!tcfg.repeat) body.append(toggleRow('Keep counting past zero', tcfg.overtime, (v) => setT({ overtime: v }), 'At zero it chimes and the clock counts up (+1:30) so you see how far over you went'));
+      body.append(toggleRow('Stop the click at the end', tcfg.autoStop, (v) => setT({ autoStop: v }),
+        tcfg.repeat || tcfg.overtime ? 'On: the click stops at zero and the clock keeps going. Off: both keep going' : undefined));
     }
     body.append(toggleRow('Pause the timer when the click stops', tcfg.followClick, (v) => setT({ followClick: v }), 'Off: the block keeps running while you rest or talk'));
     const r = Timer.read(timer, Date.now());
