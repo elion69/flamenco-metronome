@@ -15,10 +15,11 @@ import { createOutput, createKeepAlive, playChime, playTap, playClick } from './
 import { createScheduler } from './scheduler.js';
 import { createWakeLock } from './wake.js';
 import { createBackgroundPlayer } from './background.js';
+import { createTray } from '../tray.js';
 import { dayKey } from '../activity/activity-core.js';
 import { createOutbox, idbStore, startFlushing } from '../activity/outbox.js';
 
-export const VERSION = '1.4.1';
+export const VERSION = '1.4.2';
 const TIMER_KEY = 'metronome.timer.v1';
 const LEDGER_KEY = 'activity.ledger.v1'; // shared with the Counter and Interval Timer: { url, key }
 const HOLD_MS = 450;
@@ -215,6 +216,7 @@ export function mount(root) {
   // ---- start / stop -------------------------------------------------------------
 
   function start(at) {
+    if (state.tray && tray.permission === 'default') tray.ask().then(updateTray);
     context();
     setTimer(Timer.start(timer, Date.now())); // a finished block starts fresh
     scheduler.start(at);
@@ -224,6 +226,7 @@ export function mount(root) {
     log.start(snap(state.speed.on ? state.speed.start : state.bpm));
     try { navigator.storage?.persist?.(); } catch { /* fine */ }
     render();
+    updateTray();
   }
 
   function stop({ keepTimer = false } = {}) {
@@ -235,7 +238,28 @@ export function mount(root) {
     if (state.timer.followClick && !keepTimer) setTimer(Timer.pause(timer, Date.now()));
     lastPos = null;
     render();
+    updateTray();
   }
+
+  // ---- notification bar ----------------------------------------------------------
+  // While the click plays with "Keep playing when you leave the app" on, Android already shows a
+  // media notification with a pause button, so this one stays out of the way. Otherwise one quiet
+  // line says it is playing (tempo, palo or meter) or that the app is open in the background.
+  const tray = createTray({ tag: 'metronome' });
+  function updateTray() {
+    if (!state.tray || !tray.allowed()) { tray.clear(); return; }
+    const what = state.mode === 'compas' ? paloName(state.palo) : meterById(state.meter).label;
+    const bpm = Math.round(scheduler.running ? liveBpm : currentBase());
+    if (scheduler.running && state.background) tray.clear();
+    else if (scheduler.running) tray.show('Metronome · playing', `${bpm} BPM · ${what}`);
+    else if (document.visibilityState === 'hidden') tray.show('Metronome', `Open · ${bpm} BPM · ${what} · tap to come back`);
+    else tray.clear();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') tray.reset();
+    updateTray();
+  });
+  window.addEventListener('pagehide', () => { if (!scheduler.running) tray.clear(); });
 
   // The screen-off keep-alive bed only runs while the app is out of sight (screen off, another
   // app, camera). With the app on screen only the clicks play, so the speaker is quiet between them.
@@ -845,6 +869,8 @@ export function mount(root) {
     body.append(toggleRow('Keep the screen awake while playing', state.wake, (v) => set({ wake: v }), wake.supported ? null : 'This browser cannot keep the screen on'));
     body.append(toggleRow('Keep playing when you leave the app', state.background, (v) => set({ background: v }, { rewind: false }),
       'Plays on when you switch apps, lock the phone or open the camera, with a pause button in your notifications. Like any music app, it can pause other music.'));
+    body.append(toggleRow('Show in the notification bar', state.tray, (v) => { set({ tray: v }, { rewind: false }); if (v && tray.permission === 'default') tray.ask().then(updateTray); else updateTray(); },
+      'Pull down to see that the metronome is open or playing. Tap it to come back.'));
     body.append(stepper('Bluetooth delay', state.latencyMs, (v) => set({ latencyMs: v }, { rewind: false }), { min: 0, max: 500, step: 10, unit: 'ms' }));
     body.append(note('With Bluetooth earbuds the sound arrives late. Raise this until the flash lines up with what you hear. Around 150 to 250 ms is common.'));
     body.append(note(`Metronome ${VERSION}. Works offline once opened. Sounds are made on the phone; nothing is downloaded.`));

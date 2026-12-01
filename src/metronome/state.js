@@ -46,6 +46,7 @@ export function defaults() {
     flash: true,
     haptics: false,
     wake: true,
+    tray: true, // show "Metronome open / playing" in the Android notification bar
     background: true, // keep playing when you switch apps, lock the phone or open the camera
     volume: 0.8,
     latencyMs: 0,

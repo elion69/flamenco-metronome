@@ -1,7 +1,7 @@
 // Offline copy. Network first (so a new version shows up on the next open), cache as the fallback.
 // Every network fetch skips the browser's own HTTP cache (GitHub Pages lets it keep files for 10
 // minutes), so a phone never runs a stale mix of old and new files after an update.
-const CACHE = 'metronome-v13';
+const CACHE = 'metronome-v14';
 const CORE = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const CORE = [
   './icons/icon-maskable-512.png',
   './src/styles.css',
   './src/main.js',
+  './src/tray.js',
+  './icons/badge-96.png',
   './src/metronome/mount.js',
   './src/metronome/icons.js',
   './src/metronome/tempo.js',
@@ -74,3 +76,19 @@ self.addEventListener('fetch', (e) => {
 function recovery() {
   return new Response('<!doctype html><meta name="viewport" content="width=device-width"><body style="background:#000;color:#fff;font:18px Roboto,sans-serif;padding:24px">The metronome needs one online open before it works offline. Connect and reload.</body>', { headers: { 'Content-Type': 'text/html' } });
 }
+
+// Tapping the tray notification brings the app back (or opens it if it was closed).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || self.registration.scope;
+  event.waitUntil((async () => {
+    const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of list) {
+      if (client.url.startsWith(self.registration.scope) && 'focus' in client) {
+        client.postMessage({ type: 'tray-tapped' });
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(url);
+  })());
+});
